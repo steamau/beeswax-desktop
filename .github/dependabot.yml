@@ -1,0 +1,17 @@
+# Dependabot: security updates only.
+#
+# open-pull-requests-limit: 0 turns routine version-update PRs off. Security
+# updates ignore that limit and still open, one grouped PR per entry below.
+# Alerts and security updates themselves are switched on in the repo's
+# Settings → Code security, not here.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]

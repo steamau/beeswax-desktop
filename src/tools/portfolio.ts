@@ -91,7 +91,8 @@ export function register(server: McpServer, api: Api): void {
         "fixed interest, cash, alternatives, other) against the ranges in the trustees' investment strategy in " +
         "force: today's values, or the 30 June values the return uses when financial_year is given. Each class " +
         "has its value, % of the fund (holdings plus bank cash), the strategy's range and a status (within, " +
-        "below, above, below_min_amount, no_range); `strategy.web_url` opens the strategy. Report these as facts " +
+        "below, above, below_min_amount, no_range); `strategy.web_url` opens the strategy. A holding counts in one class unless the " +
+        "trustee entered a spread across classes on it from its issuer's published figures (`split_holdings`). Report these as facts " +
         "against the trustees' own ranges. Never suggest a range, an allocation or a trade: what the trustees do " +
         "when a class leaves its range is in their strategy and is their decision.",
       inputSchema: {
@@ -104,6 +105,85 @@ export function register(server: McpServer, api: Api): void {
     },
     async ({ fund_id, financial_year }) =>
       toResult(await api("GET", `/funds/${fund_id}/strategy_mix`, { query: { financial_year } }))
+  );
+
+  server.registerTool(
+    "list_reference_mixes",
+    {
+      title: "List published asset mixes",
+      annotations: READS,
+      description:
+        "The published asset mixes a trustee can set a fund's mix beside: measured allocations from a regulator " +
+        "or public body (the ATO's SMSF statistics for the whole sector, each fund-size band and each phase; " +
+        "APRA's MySuper aggregate; the Future Fund), each with its publisher, date, source URL and % by " +
+        "investment-strategy class. They are dated facts, not models, targets or recommendations. Never pick one " +
+        "for the trustee, call one typical or suitable for their fund, or rank them: list them and let the trustee " +
+        "choose, then call get_mix_comparison with its key.",
+      inputSchema: {}
+    },
+    async () => toResult(await api("GET", "/reference_mixes"))
+  );
+
+  server.registerTool(
+    "get_mix_comparison",
+    {
+      title: "Get fund mix beside a published mix",
+      annotations: READS,
+      description:
+        "The fund's mix today by investment-strategy class beside one published mix the trustee has named " +
+        "(`reference` is a key from list_reference_mixes): each class's value and % of the fund, the published %, " +
+        "and difference_points (the fund's share minus the published share). Also returns the publisher's own " +
+        "lines and which class each was counted in, the notes on what the figures can't show, and `web_url` for " +
+        "the page. Report the figures as arithmetic only. A difference is not a gap to close: never describe the " +
+        "fund as over, under, high, low, right or wrong against the mix, and never suggest a change or a trade. " +
+        "What the fund may hold is set by the trustees' own strategy ranges (get_strategy_mix).",
+      inputSchema: {
+        fund_id: fundId,
+        reference: z.string().describe("Key of the published mix, from list_reference_mixes, as named by the trustee.")
+      }
+    },
+    async ({ fund_id, reference }) =>
+      toResult(await api("GET", `/funds/${fund_id}/mix_comparison`, { query: { reference } }))
+  );
+
+  server.registerTool(
+    "get_single_holding_scenario",
+    {
+      title: "Get whole-fund-in-one-holding arithmetic",
+      annotations: READS,
+      description:
+        "What selling every holding the fund has today would cost, worked from its own ledger, and what would be " +
+        "left to put into one holding: each holding's value, cost base, estimated selling costs and gain or loss by " +
+        "parcel (first in, first out), the tax on the net capital gain at the fund's rate with the one-third " +
+        "discount, and the fund afterwards. With the trustee's own figures it also returns the mix afterwards " +
+        "against the strategy's ranges (`split`) and costs a year on the same rows for the fund as it is and the " +
+        "fund in one holding (`fee_percent`, `fund_costs`). Every input is optional and must come from the trustee: " +
+        "never choose a holding, look up or guess its fee or spread, or fill in a figure yourself. The result " +
+        "assumes no return, income or price for anything. Report the figures as arithmetic only: never say the " +
+        "change is or isn't worth making or that either column is better. `leaves_out` lists what isn't counted " +
+        "(carried-forward losses, Division 296, a part-pension fund) and `web_url` opens the page on these figures.",
+      inputSchema: {
+        fund_id: fundId,
+        name: z.string().max(80).optional().describe("The trustee's label for the one holding. Not looked up."),
+        split: z
+          .record(z.string(), z.number().min(0).max(100))
+          .optional()
+          .describe(
+            "The holding's % in each strategy class, adding to 100, as the trustee read it from the issuer. Keys: " +
+              "australian_shares, international_shares, property, fixed_interest, cash, alternatives, other."
+          ),
+        keep_cash: z.number().min(0).optional().describe("Dollars the trustee would keep in the bank."),
+        brokerage: z.number().min(0).optional().describe("Dollars of brokerage on the purchase, the trustee's figure."),
+        fee_percent: z.number().min(0).max(100).optional().describe("The holding's yearly fee in %, the trustee's figure."),
+        fund_costs: z.number().min(0).optional().describe("The fund's running costs a year in dollars, the trustee's figure.")
+      }
+    },
+    async ({ fund_id, split, ...rest }) => {
+      const query: Record<string, string | number> = {};
+      for (const [key, value] of Object.entries(rest)) if (value !== undefined) query[key] = value as string | number;
+      for (const [klass, percent] of Object.entries(split ?? {})) query[`split[${klass}]`] = percent;
+      return toResult(await api("GET", `/funds/${fund_id}/single_holding_scenario`, { query }));
+    }
   );
 
   server.registerTool(

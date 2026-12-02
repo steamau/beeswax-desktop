@@ -1,5 +1,22 @@
 # Beeswax Shares MCP server — changelog
 
+## 1.20.0 — 2026-12-02
+- **list_reference_mixes** (new): the published asset mixes a trustee can set a fund's mix beside — the ATO's SMSF
+  statistics (whole sector, each fund-size band, accumulation and retirement phase), APRA's MySuper aggregate and the
+  Future Fund — each with its publisher, date, source URL and % by investment-strategy class. Dated facts, not models.
+- **get_mix_comparison** (new): the fund's mix today beside one published mix the trustee names: each class's value
+  and %, the published %, the difference in percentage points, the publisher's own lines with the class each counts
+  in, and `web_url` for Planning → Published mixes. Arithmetic only: the assistant never picks a mix, ranks them,
+  calls the fund over or under, or suggests a change.
+- **Look-through.** A holding the trustee has given a spread across classes (a diversified fund, from its issuer's
+  published figures) is counted across those classes. `get_strategy_mix` and `get_mix_comparison` list them in
+  `split_holdings`, and holdings carry `strategy_class` and `strategy_split`. The spread is entered on the web.
+- **get_single_holding_scenario** (new): what selling every holding the fund has today would cost, from its ledger
+  (value, cost base, selling costs and gain by parcel; tax on the net capital gain with the one-third discount), and
+  what would be left for one holding. With the trustee's own figures: the mix afterwards against the strategy's
+  ranges, and costs a year for the fund as it is and in one holding. No return is assumed and no holding is named or
+  looked up; the assistant reports arithmetic only. `web_url` opens Planning → Whole fund in one holding.
+
 ## 1.19.0 — 2026-11-17
 - **get_strategy_mix** (new): the fund's mix by investment-strategy asset class against the ranges in the strategy in
   force — today, or at 30 June (the return's values) with `financial_year`. Each class has its value, %, the strategy's

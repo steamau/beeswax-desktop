@@ -7,9 +7,9 @@ import { fundId, READS, WRITES, financialYearKeyEarly } from "../shared.js";
 export function register(server: McpServer, api: Api): void {
   // ── The audit program ────────────────────────────────────────────────────────
   // The Audit step, for the auditor's assistant: the standard SMSF audit laid out
-  // stage by stage (engagement, the fund, planning, Part A financial, Part B
-  // compliance, conclude), each line with its figure, what proves it and the
-  // auditor's sign-off. The same program the web shows, so the two never differ.
+  // section by section (planning, the fund's file, each area of the financial
+  // statements, each group of compliance sections), each line with its figure
+  // and what proves it, each section signed off once. The same program the web shows, so the two never differ.
   // An auditor's token is read-only everywhere except these tools' writes.
 
   const base = (fund_id: number, financial_year: string) =>
@@ -17,6 +17,12 @@ export function register(server: McpServer, api: Api): void {
   const lineKey = z
     .string()
     .describe('A program line\'s key from get_audit_program, e.g. "bank.4", "holding.12", "partb.s62", "tie.net_assets"');
+  const signoffKey = z
+    .string()
+    .describe(
+      'A section\'s signoff_key from get_audit_program, e.g. "section.cash" (the usual sign-off), or one line\'s key to ' +
+        "record an exception or a note on that line alone"
+    );
 
   server.registerTool(
     "get_audit_program",
@@ -24,17 +30,20 @@ export function register(server: McpServer, api: Api): void {
       title: "Get the year's audit program",
       annotations: READS,
       description:
-        "The audit program for a fund's financial year — START HERE when auditing. Stages in the order an SMSF audit " +
-        "runs: engage (auditor, how the ledger was built), fund (permanent records, the year's signed documents, " +
-        "last year's audit), plan (figures frozen, a materiality guide, year-on-year movements, large transactions, " +
-        "checks a person accepted), part_a (statements tie out, each bank account, each investment, other balances, " +
-        "the operating statement and its tests), part_b (each SIS section and regulation the audit report covers) " +
-        "and conclude. Each line has a key, state (ready = supported, attention, blocking, na, info = a fact to " +
-        "read, manual = no test in Alpha: the auditor's own procedure, described in procedure), figure, proven_by, " +
-        "evidence_gap (a source document an auditor expects that isn't on file) and its signoff. Also returns " +
-        "ledger_sources (how many of the year's rows came from the bank feed, a statement, the trustee's AI " +
-        "assistant, or were typed), the open queries, and role (your role on the fund). Open a line with " +
-        "get_audit_line.",
+        "The audit program for a fund's financial year — START HERE when auditing. Sections in the order an SMSF " +
+        "audit runs: plan (figures frozen, the statements agree, how the ledger was built, year-on-year movements, " +
+        "large transactions, checks a person accepted), fund (permanent records, the year's signed documents, last " +
+        "year's audit), then Part A: cash (each bank account), investments (each holding), other (receivables, other " +
+        "assets, liabilities), income, expenses (and tax), members; then Part B, the SIS sections and regulations the " +
+        "audit report covers: b_records, b_investments, b_benefits; and conclude (a closing checklist, not signed " +
+        "off). Each section has its lines, to_look_at (the keys of the lines that need a look: anything not " +
+        "supported, missing a source document, or carrying an exception), control_total and signoff. The auditor " +
+        "signs a SECTION off once (its signoff_key), not each line. Each line has a key, state (ready = supported, " +
+        "attention, blocking, na, info = a fact to read, manual = no test in Alpha: the auditor's own procedure, " +
+        "described in procedure), figure, proven_by and evidence_gap (a source document an auditor expects that " +
+        "isn't on file). Also returns ledger_sources (how many of the year's rows came from the bank feed, a " +
+        "statement, the trustee's AI assistant, or were typed), the open queries, and role (your role on the " +
+        "fund). Open a line with get_audit_line.",
       inputSchema: { fund_id: fundId, financial_year: financialYearKeyEarly }
     },
     async ({ fund_id, financial_year }) => toResult(await api("GET", `${base(fund_id, financial_year)}/audit_program`))
@@ -102,21 +111,23 @@ export function register(server: McpServer, api: Api): void {
   server.registerTool(
     "sign_off_audit_line",
     {
-      title: "Sign off a line of the audit program",
+      title: "Sign off a section of the audit program",
       annotations: WRITES,
       description:
-        "Record the AUDITOR's sign-off on one line: status \"reviewed\" (the evidence supports it) or \"exception\" " +
-        "(it doesn't — a note is required). Only a token belonging to the fund's auditor can. The sign-off is the " +
-        "auditor's conclusion, not yours: show them the line, its figure, what you tested against which document, " +
-        "and the note, and call this only after an explicit yes, with confirmed_by_user: true. Put what was tested " +
-        "in note (it becomes the working paper for the line). Recorded as signed via their assistant.",
+        "Record the AUDITOR's sign-off on a section of the program (line_key = the section's signoff_key, e.g. " +
+        "\"section.cash\"): status \"reviewed\" (the evidence supports it) or \"exception\" (it doesn't — a note is " +
+        "required). A section is signed once, covering its lines; pass one line's key instead only to record an " +
+        "exception or a note on that line alone. Only a token belonging to the fund's auditor can. The sign-off is " +
+        "the auditor's conclusion, not yours: show them the section, its lines to look at, what you tested against " +
+        "which documents, and the note, and call this only after an explicit yes, with confirmed_by_user: true. Put " +
+        "what was tested in note (it becomes the working paper for the section). Recorded as signed via their assistant.",
       inputSchema: {
         fund_id: fundId,
         financial_year: financialYearKeyEarly,
-        line_key: lineKey,
+        line_key: signoffKey,
         status: z.enum(["reviewed", "exception"]),
         note: z.string().optional().describe("What was tested and found; required for an exception"),
-        confirmed_by_user: z.boolean().describe("true only after the auditor has said yes to this line")
+        confirmed_by_user: z.boolean().describe("true only after the auditor has said yes to this section or line")
       }
     },
     async ({ fund_id, financial_year, line_key, ...body }) =>

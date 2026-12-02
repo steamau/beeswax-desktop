@@ -14,10 +14,11 @@ export const SERVER_VERSION: string = pkg.version;
 
 // What changed in this release; server_info reports it. Keep in step with CHANGELOG.md.
 export const RELEASE_NOTES =
-  "1.20.0: list_reference_mixes lists the published asset mixes a trustee can set a fund's mix beside (the ATO's SMSF " +
-  "statistics by sector, fund size and phase; APRA's MySuper aggregate; the Future Fund), each with its source and " +
-  "date. get_mix_comparison sets the fund's mix today beside one the trustee names: % by class and the difference in " +
-  "percentage points, with the publisher's lines. Arithmetic only: never pick a mix, rank them or suggest a change.";
+  "1.21.0: get_fund_profile returns six measurements of the fund from its own ledger (income, franking, largest " +
+  "holding, international shares, listed and cash, recorded costs), each with its unit and working. They are " +
+  "descriptions with no better end: never score the fund or call a figure good or bad. get_holding_analysis adds " +
+  "`in_this_fund`: the holding's share of the fund and its asset class, 12-month income and franking, and each " +
+  "parcel still held with the tax if sold today.";
 
 // Tools added in this release; server_info lists them.
-export const NEW_TOOLS: string[] = ["list_reference_mixes", "get_mix_comparison"];
+export const NEW_TOOLS: string[] = ["get_fund_profile"];

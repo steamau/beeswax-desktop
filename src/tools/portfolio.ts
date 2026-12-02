@@ -147,6 +147,24 @@ export function register(server: McpServer, api: Api): void {
   );
 
   server.registerTool(
+    "get_fund_profile",
+    {
+      title: "Get fund profile",
+      annotations: READS,
+      description:
+        "Six measurements of the fund from its own ledger, each with its unit, the working behind it and the fixed " +
+        "scale the web page draws it on: income (12-month income as % of value), franking (credits as % of the most " +
+        "that income could carry), largest holding (% of value), international shares (% of value), listed and " +
+        "cash (% of value) and recorded costs (% of value a year). They are descriptions: no axis runs from worse " +
+        "to better and there is no overall score. Report each figure with its unit; never call one high, low, " +
+        "good, weak or risky, never rate the fund, and never suggest a change to move a figure. `help` is the " +
+        "topic (get_help) that explains each measurement in both directions; `web_url` opens Fund → Fund profile.",
+      inputSchema: { fund_id: fundId }
+    },
+    async ({ fund_id }) => toResult(await api("GET", `/funds/${fund_id}/profile`))
+  );
+
+  server.registerTool(
     "get_single_holding_scenario",
     {
       title: "Get whole-fund-in-one-holding arithmetic",
@@ -220,7 +238,10 @@ export function register(server: McpServer, api: Api): void {
         "Deep analysis of a single holding: true return (income + growth − costs), annualised return, income " +
         "totals (dividends, distributions, interest, rent, franking credits), costs to date, CGT discount " +
         "eligibility, estimated CGT and net proceeds if sold today. Use when asked how a specific " +
-        "investment has really performed, or about the tax impact of selling. All amounts AUD.",
+        "investment has really performed, or about the tax impact of selling. All amounts AUD. `in_this_fund` " +
+        "adds the holding's share of the fund and of its asset class, its income and franking credits over 12 " +
+        "months, its share of the fund's income, and each parcel still held (first in, first out) with its gain " +
+        "and the tax if sold today. Report these as measurements: never as a view on holding or selling.",
       inputSchema: {
         fund_id: fundId,
         holding_id: z.number().int().positive().describe("Holding ID (find via list_holdings)")

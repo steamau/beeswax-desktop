@@ -1,5 +1,14 @@
 # Beeswax Shares MCP server — changelog
 
+## 1.21.0 — 2026-12-03
+- **get_fund_profile** (new): six measurements of the fund from its own ledger — income, franking, largest holding,
+  international shares, listed and cash, recorded costs — each with its unit, the working behind it and the fixed
+  scale the web page draws it on. Descriptions with no better end: the assistant never scores the fund, calls a
+  figure good or bad, or suggests a change to move one. `web_url` opens Fund → Fund profile.
+- **get_holding_analysis** adds `in_this_fund`: the holding's share of the fund and of its asset class, its income
+  and franking credits over 12 months, its share of the fund's income, and each parcel still held (first in, first
+  out) with its gain and the tax if sold today.
+
 ## 1.20.0 — 2026-12-02
 - **list_reference_mixes** (new): the published asset mixes a trustee can set a fund's mix beside — the ATO's SMSF
   statistics (whole sector, each fund-size band, accumulation and retirement phase), APRA's MySuper aggregate and the
